@@ -100,5 +100,12 @@ struct SimplyBarApp: App {
             MenuBarLabel(module: .keepAwake, settings: settings, monitor: monitor)
         }
         .menuBarExtraStyle(.window)
+
+        // PROTOTYPE (proto/1): temporary menu bar item to toggle the overlay window while checking its feel.
+        MenuBarExtra("Overlay", systemImage: "rectangle.on.rectangle") {
+            Button(String(localized: "Show / hide overlay")) {
+                OverlayWindowController.shared.toggle()
+            }
+        }
     }
 }
