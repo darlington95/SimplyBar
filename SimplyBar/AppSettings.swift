@@ -145,6 +145,16 @@ struct GPUSettings: Codable, Equatable, Sendable {
     var style = ValueStyle.bar
 }
 
+/// The always-on-top overlay window (issue #1): RAM and GPU readouts in a floating panel that stays in front of
+/// the active app. Off by default, like Bluetooth and Health; see `docs/overlay-proposal.md`.
+struct OverlaySettings: Codable, Equatable, Sendable {
+    /// The offered intervals are `Sampling.intervals`; the default sits well inside them.
+    static let defaultInterval = 10
+
+    var shown = false
+    var interval = defaultInterval
+}
+
 /// Versions before 1.0 also saved `showPublicIP`: decoding ignores that extra key, the other values are kept.
 struct NetworkSettings: Codable, Equatable, Sendable {
     var shown = true
@@ -212,6 +222,7 @@ final class AppSettings {
     var health: HealthSettings { didSet { save(health, key: "health") } }
     var diagnostic: DiagnosticSettings { didSet { save(diagnostic, key: "diagnostic") } }
     var keepAwake: KeepAwakeSettings { didSet { save(keepAwake, key: "keepAwake") } }
+    var overlay: OverlaySettings { didSet { save(overlay, key: "overlay") } }
     var alerts: AlertSettings { didSet { save(alerts, key: "alerts") } }
     /// Alerts already sent, kept across launches so that a relaunch does not repeat them within the hour.
     @ObservationIgnored var alertTracker: AlertTracker {
@@ -241,6 +252,10 @@ final class AppSettings {
         health = Self.load(HealthSettings.self, key: "health", from: defaults) ?? HealthSettings()
         diagnostic = Self.load(DiagnosticSettings.self, key: "diagnostic", from: defaults) ?? DiagnosticSettings()
         keepAwake = Self.load(KeepAwakeSettings.self, key: "keepAwake", from: defaults) ?? KeepAwakeSettings()
+        var overlay = Self.load(OverlaySettings.self, key: "overlay", from: defaults) ?? OverlaySettings()
+        // A saved interval outside the offered list would sample in a tight loop, like for CPU and GPU.
+        overlay.interval = Sampling.closest(to: overlay.interval, in: Sampling.intervals)
+        self.overlay = overlay
         alerts = Self.load(AlertSettings.self, key: "alerts", from: defaults) ?? AlertSettings()
         alertTracker = defaults.data(forKey: "alerts.tracker")
             .flatMap { try? JSONDecoder().decode(AlertTracker.self, from: $0) } ?? AlertTracker()

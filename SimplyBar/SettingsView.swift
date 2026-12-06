@@ -4,15 +4,17 @@ import SwiftUI
 
 enum SettingsTab: Hashable, Identifiable {
     case module(Module)
+    case overlay
     case alerts
     case general
     case about
 
-    static let all: [SettingsTab] = Module.allCases.map { .module($0) } + [.alerts, .general, .about]
+    static let all: [SettingsTab] = Module.allCases.map { .module($0) } + [.overlay, .alerts, .general, .about]
 
     var id: String {
         switch self {
         case .module(let module): module.rawValue
+        case .overlay: "overlay"
         case .alerts: "alerts"
         case .general: "general"
         case .about: "about"
@@ -22,6 +24,7 @@ enum SettingsTab: Hashable, Identifiable {
     var title: LocalizedStringResource {
         switch self {
         case .module(let module): module.title
+        case .overlay: "Overlay"
         case .alerts: "Alerts"
         case .general: "General"
         case .about: "About"
@@ -31,6 +34,7 @@ enum SettingsTab: Hashable, Identifiable {
     var symbol: String {
         switch self {
         case .module(let module): module.symbol
+        case .overlay: "rectangle.on.rectangle"
         case .alerts: "bell.badge"
         case .general: "gearshape"
         case .about: "info.circle"
@@ -145,6 +149,7 @@ struct SettingsView: View {
         case .module(.health): health
         case .module(.diagnostic): DiagnosticSettingsView(settings: settings)
         case .module(.keepAwake): keepAwakeSettings
+        case .overlay: overlaySettings
         case .alerts: AlertsSettings(settings: settings, notifier: notifier)
         case .general: GeneralSettings(settings: settings)
         case .about: EmptyView() // Laid out on its own, outside the form.
@@ -237,6 +242,16 @@ struct SettingsView: View {
             }
             KeepAwakeDurationPicker(duration: $keepAwake.duration)
             Toggle("Keep the display on too", isOn: $keepAwake.keepsDisplayOn)
+        }
+    }
+
+    /// The overlay window tab (issue #1): RAM and GPU in a panel that stays on top of the app being used.
+    private var overlaySettings: some View {
+        Section {
+            Toggle("Show overlay window", isOn: $settings.overlay.shown)
+            IntervalPicker(value: $settings.overlay.interval, options: Sampling.intervals)
+            Text("RAM and GPU readouts in a window that stays in front of the app you are using. Drag the window to move it; its position is kept between launches.")
+                .font(.callout).foregroundStyle(.secondary)
         }
     }
 }

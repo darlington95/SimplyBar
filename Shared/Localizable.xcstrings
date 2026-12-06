@@ -896,6 +896,16 @@
         }
       }
     },
+    "%@ of %@ %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ of %2$@ %3$@"
+          }
+        }
+      }
+    },
     "%@ of %@ GB": {
       "localizations": {
         "ar": {
@@ -23564,6 +23574,16 @@
         }
       }
     },
+    "Drag the window to move it. The position is kept between launches.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Drag the window to move it. The position is kept between launches."
+          }
+        }
+      }
+    },
     "Duration:": {
       "localizations": {
         "ar": {
@@ -45626,6 +45646,16 @@
         }
       }
     },
+    "Overlay": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Overlay"
+          }
+        }
+      }
+    },
     "Plug in the charger soon.": {
       "localizations": {
         "ar": {
@@ -49198,6 +49228,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "記憶體使用率"
+          }
+        }
+      }
+    },
+    "RAM and GPU readouts in a window that stays in front of the app you are using. Drag the window to move it; its position is kept between launches.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "RAM and GPU readouts in a window that stays in front of the app you are using. Drag the window to move it; its position is kept between launches."
           }
         }
       }
@@ -53370,6 +53410,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "顯示標籤"
+          }
+        }
+      }
+    },
+    "Show overlay window": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Show overlay window"
+          }
+        }
+      }
+    },
+    "SimplyBar Overlay": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "SimplyBar Overlay"
           }
         }
       }

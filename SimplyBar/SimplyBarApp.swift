@@ -12,6 +12,8 @@ enum AppServices {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppServices.monitor.start()
+        // The overlay window follows its setting from here on, and comes back when the setting is on (issue #1).
+        OverlayWindowController.shared.start(settings: AppServices.settings, monitor: AppServices.monitor)
         if AppServices.settings.openSettingsAtLaunch {
             SettingsWindowController.shared.show()
         }
