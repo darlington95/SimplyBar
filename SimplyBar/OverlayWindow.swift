@@ -20,7 +20,7 @@ final class OverlayWindowController: NSObject, NSWindowDelegate {
     /// Where the window's frame is kept between moves and launches. Saved explicitly (AppKit's own autosave only
     /// fires on a clean close, and this window is never closed while the app runs).
     private static let frameKey = "SimplyBarOverlayFrame"
-    private static let contentSize = NSSize(width: 320, height: 252)
+    private static let contentSize = NSSize(width: 320, height: 300)
     /// Distance of the default spot from the top-right corner of the main screen (prototype values).
     private static let defaultInset = NSSize(width: 20, height: 20)
 
@@ -228,6 +228,15 @@ private struct OverlayView: View {
                     (memory.compressed / memory.total, Palette.compressed),
                 ], height: 20)
             }
+            // The memory pressure, worded as the memory popup words it.
+            if let memory = monitor.memory {
+                HStack(spacing: 4) {
+                    Text("Pressure:")
+                    Text(verbatim: Format.percent(memory.pressure)).monospacedDigit()
+                }
+                .font(.system(size: 11, weight: .medium))
+                TickBar(stacked: [(memory.pressure, Palette.green)], height: 14)
+            }
         }
     }
 
@@ -240,7 +249,7 @@ private struct OverlayView: View {
             HistoryChart(
                 values: monitor.gpuHistory.values, capacity: SystemMonitor.historyLength,
                 scale: ChartScale(values: monitor.gpuHistory.values, minimum: 0.1),
-                barColor: { _ in Palette.green }, axisLabel: { Format.percent($0) }
+                barColor: { _ in Palette.orange }, axisLabel: { Format.percent($0) }
             )
             .frame(height: 64)
         }
