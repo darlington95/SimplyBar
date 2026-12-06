@@ -20,7 +20,7 @@ final class OverlayWindowController: NSObject, NSWindowDelegate {
     /// Where the window's frame is kept between moves and launches. Saved explicitly (AppKit's own autosave only
     /// fires on a clean close, and this window is never closed while the app runs).
     private static let frameKey = "SimplyBarOverlayFrame"
-    private static let contentSize = NSSize(width: 320, height: 180)
+    private static let contentSize = NSSize(width: 320, height: 252)
     /// Distance of the default spot from the top-right corner of the main screen (prototype values).
     private static let defaultInset = NSSize(width: 20, height: 20)
 
@@ -214,17 +214,36 @@ private struct OverlayView: View {
     private var gpu: GPUSample? { monitor.gpus.max { $0.utilization < $1.utilization } }
 
     private var ramRow: some View {
-        row(symbol: "memorychip", title: "RAM",
-            value: monitor.memory.map { Format.percent($0.usage) } ?? "…",
-            detail: monitor.memory.map {
-                Text("\(Format.memoryGigabytes($0.used)) of \(Format.memoryGigabytes($0.total)) \(String(localized: "GB"))")
-            })
+        VStack(alignment: .leading, spacing: 4) {
+            row(symbol: "memorychip", title: "RAM",
+                value: monitor.memory.map { Format.percent($0.usage) } ?? "…",
+                detail: monitor.memory.map {
+                    Text("\(Format.memoryGigabytes($0.used)) of \(Format.memoryGigabytes($0.total)) \(String(localized: "GB"))")
+                })
+            // The breakdown the memory widget shows: apps, wired and compressed against the total.
+            if let memory = monitor.memory, memory.total > 0 {
+                TickBar(stacked: [
+                    (memory.app / memory.total, Palette.app),
+                    (memory.wired / memory.total, Palette.wired),
+                    (memory.compressed / memory.total, Palette.compressed),
+                ], height: 20)
+            }
+        }
     }
 
     private var gpuRow: some View {
-        row(symbol: "square.3.layers.3d", title: "GPU",
-            value: gpu.map { Format.percent($0.utilization) } ?? "…",
-            detail: gpu.map { Text(verbatim: $0.model) } ?? Text(verbatim: String(localized: "Unavailable")))
+        VStack(alignment: .leading, spacing: 4) {
+            row(symbol: "square.3.layers.3d", title: "GPU",
+                value: gpu.map { Format.percent($0.utilization) } ?? "…",
+                detail: gpu.map { Text(verbatim: $0.model) } ?? Text(verbatim: String(localized: "Unavailable")))
+            // The usage history the GPU popup draws, kept short to suit the overlay.
+            HistoryChart(
+                values: monitor.gpuHistory.values, capacity: SystemMonitor.historyLength,
+                scale: ChartScale(values: monitor.gpuHistory.values, minimum: 0.1),
+                barColor: { _ in Palette.green }, axisLabel: { Format.percent($0) }
+            )
+            .frame(height: 64)
+        }
     }
 
     private func row(symbol: String, title: LocalizedStringKey, value: String, detail: Text?) -> some View {
