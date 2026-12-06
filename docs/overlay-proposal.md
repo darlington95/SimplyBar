@@ -99,12 +99,16 @@ confirmed on real hardware.
 2. Bind the overlay view to `SystemMonitor` in-process (reuse the existing
    sampling/publish plumbing) instead of placeholder strings.
 3. Settings additions:
-   - show/hide toggle (restore state on launch — "show overlay on launch"),
-   - refresh interval (offered values follow the existing `Sampling` pattern;
-     default 10 s).
-4. Position: keep `setFrameAutosaveName`; add a sane fallback on display
-   reconfiguration (reposition to the default top-right spot on the main
-   screen).
+   - show/hide toggle (restore state on launch — "show overlay on launch").
+   No dedicated refresh interval: the overlay shows the samples `SystemMonitor`
+   takes for RAM and GPU at the pace those modules already run at (implemented
+   after review — a second pace would only compete with the module settings;
+   see "Interval alignment" below).
+4. Position: keep the frame explicitly (saved on every move, restored on
+   show) with a sane fallback on display reconfiguration (reposition to the
+   default top-right spot on the main screen). The panel is never closed while
+   the app runs — a closed window drops its saved frame — so the close button
+   hides it and turns the setting off.
 5. Refresh immediately after wake (same idea as the existing "refresh after
    wake" behavior, commit `0bea918`).
 
@@ -113,9 +117,12 @@ confirmed on real hardware.
 - **Display reconfiguration:** frame restoration after resolution changes or
   display disconnects is a known AppKit pitfall; the secondary-display case
   passed verification, but the fallback path must be designed explicitly.
-- **Interval alignment:** GPU sampling is configurable 2–59 s. Decide whether
-  to align the sampling floor with the display interval (e.g. cap sampling at
-  the chosen display interval) or decouple display refresh from sampling.
+- **Interval alignment (resolved during implementation):** the overlay has no
+  pace of its own. It reads whatever samples arrive for RAM and GPU, at the
+  modules' own paces — the same cost as showing both in the menu bar, which is
+  on by default. A separate overlay interval was tried and removed: it either
+  made the readouts refresh faster than the module settings asked for, or (as
+  a floor) overrode the menu bar's own cadence.
 - **Coexistence:** keep the desktop widgets unchanged; the overlay is a
   separate opt-in feature.
 - **Energy:** a 10-second display timer is cheap; GPU read cost was already
@@ -131,17 +138,17 @@ confirmed on real hardware.
 
 - Stays frontmost under Stage Manager across app switches, full-screen apps,
   and Space changes (including secondary displays).
-- RAM/GPU values refresh at the configured interval (default ~10 s).
+- RAM/GPU values refresh as the modules are sampled (the modules' own paces;
+  the overlay adds no pace of its own).
 - Position kept across launches; sane fallback on display reconfiguration.
-- Show/hide toggle and interval in Settings; the prototype's debug menu item
-  removed.
+- Show/hide toggle in Settings; the prototype's debug menu item removed.
 - Coexists with the desktop widgets (both can be enabled at the same time).
 
 ## Open questions
 
-- GPU sampling floor vs. display interval (align the two or decouple them).
 - Click-through and vibrancy options.
-- Restore-on-launch behavior and refresh after wake.
+- ~~GPU sampling floor vs. display interval~~ — resolved: the overlay follows
+  the modules' paces and has no interval setting of its own.
 
 ## AI usage
 

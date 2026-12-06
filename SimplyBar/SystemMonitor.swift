@@ -7,8 +7,8 @@ import WidgetKit
 /// Samples every module on its own timer and keeps the recent history for the popups and the widgets.
 ///
 /// Cost control: one coalescing timer per module (20 % tolerance). A module is sampled at its own pace while it is
-/// in the menu bar or its popup is open, at the overlay window's pace while the overlay shows it (RAM and GPU),
-/// every minute when only a desktop widget shows it, and not at all otherwise; the disk needs its fast pace only
+/// in the menu bar or its popup is open (RAM and GPU also while the overlay window shows them), every minute when
+/// only a desktop widget shows it, and not at all otherwise; the disk needs its fast pace only
 /// while its popup is open. An alert that is on keeps the module it watches sampled every minute too. Widget data
 /// is written and reloaded every 5 minutes, and only while widgets are on the desktop.
 @MainActor
@@ -142,16 +142,11 @@ final class SystemMonitor {
         case .diagnostic, .keepAwake: 0 // Never used: returned above.
         }
         var wanted: TimeInterval?
-        if open || settings.isShown(module) { wanted = pace }
         // The overlay window reads RAM and GPU from the monitor itself (docs/overlay-proposal.md): while it is on,
-        // those two are sampled at its pace even when nothing else needs them.
-        if let overlayPace = Sampling.overlayPace(
-            shown: settings.overlay.shown,
-            reads: module == .memory || module == .gpu,
-            interval: settings.overlay.interval
-        ) {
-            wanted = wanted.map { min($0, overlayPace) } ?? overlayPace
-        }
+        // those two are sampled at their own pace, exactly as if they were shown in the menu bar. The overlay has
+        // no pace of its own - a second one would only compete with the module settings the user picked.
+        let overlayReads = settings.overlay.shown && (module == .memory || module == .gpu)
+        if open || settings.isShown(module) || overlayReads { wanted = pace }
         // Without the permission an alert would measure for nothing: `notifier.onChange` reschedules once it comes.
         let watched = notifier.canNotify && AlertKind.allCases.contains { settings.alerts.isOn($0) && $0.module == module }
         if widgetModules.contains(module) || watched {

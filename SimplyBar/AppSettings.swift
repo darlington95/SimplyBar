@@ -146,13 +146,10 @@ struct GPUSettings: Codable, Equatable, Sendable {
 }
 
 /// The always-on-top overlay window (issue #1): RAM and GPU readouts in a floating panel that stays in front of
-/// the active app. Off by default, like Bluetooth and Health; see `docs/overlay-proposal.md`.
+/// the active app. Off by default, like Bluetooth and Health; see `docs/overlay-proposal.md`. It has no pace of
+/// its own: it shows the samples `SystemMonitor` takes for those two modules, at the pace they already run at.
 struct OverlaySettings: Codable, Equatable, Sendable {
-    /// The offered intervals are `Sampling.intervals`; the default sits well inside them.
-    static let defaultInterval = 10
-
     var shown = false
-    var interval = defaultInterval
 }
 
 /// Versions before 1.0 also saved `showPublicIP`: decoding ignores that extra key, the other values are kept.
@@ -253,8 +250,6 @@ final class AppSettings {
         diagnostic = Self.load(DiagnosticSettings.self, key: "diagnostic", from: defaults) ?? DiagnosticSettings()
         keepAwake = Self.load(KeepAwakeSettings.self, key: "keepAwake", from: defaults) ?? KeepAwakeSettings()
         var overlay = Self.load(OverlaySettings.self, key: "overlay", from: defaults) ?? OverlaySettings()
-        // A saved interval outside the offered list would sample in a tight loop, like for CPU and GPU.
-        overlay.interval = Sampling.closest(to: overlay.interval, in: Sampling.intervals)
         self.overlay = overlay
         alerts = Self.load(AlertSettings.self, key: "alerts", from: defaults) ?? AlertSettings()
         alertTracker = defaults.data(forKey: "alerts.tracker")

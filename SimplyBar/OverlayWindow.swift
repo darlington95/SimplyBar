@@ -6,8 +6,10 @@ import SwiftUI
 /// WidgetKit budget (see `docs/overlay-proposal.md`).
 ///
 /// The "Show overlay window" setting is the single source of truth: this controller follows it, creating the
-/// panel when it turns on (restoring the window at launch) and closing it when it turns off. Closing the panel
-/// with its button turns the setting off too, so the two never disagree.
+/// panel when it turns on (restoring the window at launch) and hiding it when it turns off. The panel is never
+/// closed while the app runs - a closed window drops its saved frame, and with it the position the user moved
+/// the window to - so the close button hides it instead and turns the setting off; the two never disagree.
+/// The position is saved explicitly on every move, and a quit leaves both the window and the setting alone.
 ///
 /// The window level (`.statusBar`) and the collection behaviour are what keep the panel in front under Stage
 /// Manager and across Spaces, as verified on the proto/1 branch.
@@ -15,7 +17,9 @@ import SwiftUI
 final class OverlayWindowController: NSObject, NSWindowDelegate {
     static let shared = OverlayWindowController()
 
-    private static let frameName = "SimplyBarOverlay"
+    /// Where the window's frame is kept between moves and launches. Saved explicitly (AppKit's own autosave only
+    /// fires on a clean close, and this window is never closed while the app runs).
+    private static let frameKey = "SimplyBarOverlayFrame"
     private static let contentSize = NSSize(width: 320, height: 180)
     /// Distance of the default spot from the top-right corner of the main screen (prototype values).
     private static let defaultInset = NSSize(width: 20, height: 20)
@@ -23,15 +27,23 @@ final class OverlayWindowController: NSObject, NSWindowDelegate {
     private var settings: AppSettings?
     private var monitor: SystemMonitor?
     private var window: NSPanel?
-    /// Set while the controller closes the window itself, so the delegate does not write the setting back.
+    /// Set while the controller hides the window itself, so the delegate does not write the setting back.
     private var closingFromSettings = false
+    /// Set once the app starts quitting: the window may close then, and the setting must survive it.
+    private var isTerminating = false
     private var screenObserver: (any NSObjectProtocol)?
+    private var terminationObserver: (any NSObjectProtocol)?
 
     /// Starts following the setting: shows the window when it is on, hides it when it is off.
     func start(settings: AppSettings, monitor: SystemMonitor) {
         self.settings = settings
         self.monitor = monitor
         observeScreenChanges()
+        terminationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isTerminating = true }
+        }
         sync()
         observeSettings()
     }
@@ -39,9 +51,15 @@ final class OverlayWindowController: NSObject, NSWindowDelegate {
     // MARK: - Following the setting
 
     private func sync() {
-        guard let settings, let monitor else { return }
-        if settings.overlay.shown {
-            show(monitor: monitor)
+        guard settings != nil else { return }
+        if settings!.overlay.shown {
+            // Keep the panel alive while the setting is on (see `windowWillClose`); showing it again only needs
+            // a second `makeKeyAndOrderFront`, which keeps the frame the user moved it to.
+            if let window {
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                show()
+            }
         } else if let window {
             close(window)
         }
@@ -62,11 +80,8 @@ final class OverlayWindowController: NSObject, NSWindowDelegate {
 
     // MARK: - Window
 
-    private func show(monitor: SystemMonitor) {
-        if let window {
-            window.makeKeyAndOrderFront(nil)
-            return
-        }
+    private func show() {
+        guard let monitor else { return }
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: Self.contentSize),
             styleMask: [.nonactivatingPanel, .titled, .closable, .resizable, .fullSizeContentView],
@@ -86,17 +101,34 @@ final class OverlayWindowController: NSObject, NSWindowDelegate {
         panel.setContentSize(Self.contentSize)
         panel.isReleasedWhenClosed = false
         panel.delegate = self
-        panel.setFrameAutosaveName(Self.frameName)
-        position(panel)
         panel.makeKeyAndOrderFront(nil)
         window = panel
+        position(panel)
     }
 
     /// The saved frame when it is on a screen, the default spot (top-right of the main screen, below the menu
     /// bar) otherwise: a display that was there once may be gone, and a window off every screen cannot be reached.
     private func position(_ panel: NSPanel) {
-        if panel.setFrameUsingName(Self.frameName), onScreen(panel.frame) { return }
+        if let saved = savedFrame(), onScreen(saved) {
+            panel.setFrame(saved, display: true)
+            return
+        }
         moveToDefaultSpot(panel)
+    }
+
+    /// The frame as saved by `saveFrame`, when it decodes.
+    private func savedFrame() -> NSRect? {
+        guard let values = UserDefaults.standard.array(forKey: Self.frameKey) as? [Double],
+              values.count == 4 else { return nil }
+        return NSRect(x: values[0], y: values[1], width: values[2], height: values[3])
+    }
+
+    private func saveFrame(_ window: NSWindow) {
+        let frame = window.frame
+        UserDefaults.standard.set(
+            [Double(frame.origin.x), Double(frame.origin.y), Double(frame.width), Double(frame.height)],
+            forKey: Self.frameKey
+        )
     }
 
     private func moveToDefaultSpot(_ window: NSWindow) {
@@ -128,20 +160,36 @@ final class OverlayWindowController: NSObject, NSWindowDelegate {
         NSScreen.screens.contains { $0.frame.intersects(frame) }
     }
 
-    private func close(_ panel: NSPanel) {
+    /// Hiding the panel when the setting turns off. It stays alive: a closed window would drop its saved frame,
+    /// and with it the position the user moved it to (see `windowShouldClose`).
+    private func close(_ panel: NSWindow) {
+        saveFrame(panel)
         closingFromSettings = true
-        panel.close()
+        panel.orderOut(nil)
         closingFromSettings = false
         window = nil
     }
 
     // MARK: - NSWindowDelegate
 
-    /// The close button (or ⌘W) turns the setting off too, so a relaunch does not bring the window back.
-    func windowWillClose(_ notification: Notification) {
-        guard !closingFromSettings else { return }
-        window = nil
+    /// The close button (or ⌘W) hides the panel and turns the setting off, instead of closing it: a closed
+    /// window would drop its saved frame, and with it the position the user moved it to. A quit closes the
+    /// window for real, and leaves the setting - and the panel - alone.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard !isTerminating, !closingFromSettings else { return true }
+        close(sender)
         settings?.overlay.shown = false
+        return false
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        guard let window else { return }
+        saveFrame(window)
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        guard let window else { return }
+        saveFrame(window)
     }
 }
 

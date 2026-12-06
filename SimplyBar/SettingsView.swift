@@ -249,7 +249,6 @@ struct SettingsView: View {
     private var overlaySettings: some View {
         Section {
             Toggle("Show overlay window", isOn: $settings.overlay.shown)
-            IntervalPicker(value: $settings.overlay.interval, options: Sampling.intervals)
             Text("RAM and GPU readouts in a window that stays in front of the app you are using. Drag the window to move it; its position is kept between launches.")
                 .font(.callout).foregroundStyle(.secondary)
         }
